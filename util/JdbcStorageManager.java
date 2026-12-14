@@ -48,11 +48,27 @@ public class JdbcStorageManager {
     }
 
     public void saveAll() throws SQLException {
-        saveUsers();
-        saveItems();
-        saveClaims();
-        saveHandovers();
-        saveLostReports();
+        try (Connection connection = Database.getConnection()) {
+            boolean autoCommit = connection.getAutoCommit();
+            connection.setAutoCommit(false);
+            try {
+                saveUsers(connection);
+                saveItems(connection);
+                saveClaims(connection);
+                saveHandovers(connection);
+                saveLostReports(connection);
+                connection.commit();
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                connection.setAutoCommit(autoCommit);
+            }
+        }
     }
 
     public void loadUsers() throws SQLException {
@@ -72,11 +88,16 @@ public class JdbcStorageManager {
     }
 
     public void saveUsers() throws SQLException {
+        try (Connection connection = Database.getConnection()) {
+            saveUsers(connection);
+        }
+    }
+
+    private void saveUsers(Connection connection) throws SQLException {
         String sql = "INSERT INTO users (user_id, name, email, password, role) VALUES (?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE name=VALUES(name), email=VALUES(email), "
                 + "password=VALUES(password), role=VALUES(role)";
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (User user : userRepository.getAllUsers()) {
                 statement.setString(1, user.getUserId());
                 statement.setString(2, user.getName());
@@ -107,12 +128,17 @@ public class JdbcStorageManager {
     }
 
     public void saveItems() throws SQLException {
+        try (Connection connection = Database.getConnection()) {
+            saveItems(connection);
+        }
+    }
+
+    private void saveItems(Connection connection) throws SQLException {
         String sql = "INSERT INTO items (item_id, title, description, finder_id, location, status, found_date) "
                 + "VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE title=VALUES(title), "
                 + "description=VALUES(description), finder_id=VALUES(finder_id), location=VALUES(location), "
                 + "status=VALUES(status), found_date=VALUES(found_date)";
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (Item item : itemRepository.getAllItems()) {
                 statement.setString(1, item.getItemId());
                 statement.setString(2, item.getTitle());
@@ -143,11 +169,16 @@ public class JdbcStorageManager {
     }
 
     public void saveClaims() throws SQLException {
+        try (Connection connection = Database.getConnection()) {
+            saveClaims(connection);
+        }
+    }
+
+    private void saveClaims(Connection connection) throws SQLException {
         String sql = "INSERT INTO claims (claim_id, item_id, claimant_id, status, remarks) "
                 + "VALUES (?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE item_id=VALUES(item_id), "
                 + "claimant_id=VALUES(claimant_id), status=VALUES(status), remarks=VALUES(remarks)";
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (Claim claim : claimRepository.getAllClaims()) {
                 statement.setString(1, claim.getClaimId());
                 statement.setString(2, claim.getItemId());
@@ -182,13 +213,18 @@ public class JdbcStorageManager {
     }
 
     public void saveHandovers() throws SQLException {
+        try (Connection connection = Database.getConnection()) {
+            saveHandovers(connection);
+        }
+    }
+
+    private void saveHandovers(Connection connection) throws SQLException {
         String sql = "INSERT INTO handovers (handover_id, item_id, claim_id, finder_id, owner_id, "
                 + "handover_date, handover_location, remarks, confirmed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE item_id=VALUES(item_id), claim_id=VALUES(claim_id), "
                 + "finder_id=VALUES(finder_id), owner_id=VALUES(owner_id), handover_date=VALUES(handover_date), "
                 + "handover_location=VALUES(handover_location), remarks=VALUES(remarks), confirmed=VALUES(confirmed)";
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (Handover handover : handoverRepository.getAllHandovers()) {
                 statement.setString(1, handover.getHandoverId());
                 statement.setString(2, handover.getItemId());
@@ -224,13 +260,18 @@ public class JdbcStorageManager {
     }
 
     public void saveLostReports() throws SQLException {
+        try (Connection connection = Database.getConnection()) {
+            saveLostReports(connection);
+        }
+    }
+
+    private void saveLostReports(Connection connection) throws SQLException {
         String sql = "INSERT INTO lost_reports (report_id, reported_by_user_id, item_name, description, "
                 + "location, report_date) VALUES (?, ?, ?, ?, ?, ?) "
                 + "ON DUPLICATE KEY UPDATE reported_by_user_id=VALUES(reported_by_user_id), "
                 + "item_name=VALUES(item_name), description=VALUES(description), location=VALUES(location), "
                 + "report_date=VALUES(report_date)";
-        try (Connection connection = Database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
+        try (PreparedStatement statement = connection.prepareStatement(sql)) {
             for (LostReport report : lostReportRepository.getAllLostReports()) {
                 statement.setString(1, report.getReportId());
                 statement.setString(2, report.getReportedByUserId());

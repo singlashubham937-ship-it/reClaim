@@ -2,8 +2,10 @@ import model.*;
 import repository.*;
 import service.*;
 import ui.MainMenu;
-import util.FileStorageManager;
+import util.Database;
+import util.JdbcStorageManager;
 
+import java.sql.SQLException;
 import java.util.Scanner;
 
 /**
@@ -21,7 +23,7 @@ import java.util.Scanner;
  */
 public class Main {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws SQLException {
 
         // ---- 1. Create repositories (the in-memory data stores) ----
         UserRepository       userRepository       = new UserRepository();
@@ -41,10 +43,11 @@ public class Main {
                                                   lostReportRepository, claimRepository,
                                                   handoverRepository);
 
-        // ---- 3. File persistence: load saved data ----
-        FileStorageManager storage = new FileStorageManager(
-                userRepository, itemRepository,
-                claimRepository, handoverRepository, lostReportRepository);
+        // ---- 3. JDBC persistence: create the schema and load saved data ----
+        Database.initializeSchema();
+        JdbcStorageManager storage = new JdbcStorageManager(
+                userRepository, itemRepository, claimRepository,
+                handoverRepository, lostReportRepository);
         storage.loadAll();
 
         // Create a default admin account if no users are registered yet
@@ -64,7 +67,7 @@ public class Main {
                 handoverService, lostReportService, adminService, scanner);
         mainMenu.start();
 
-        // ---- 6. Save all data before exiting ----
+        // ---- 6. Save all data to MySQL before exiting ----
         storage.saveAll();
         scanner.close();
     }

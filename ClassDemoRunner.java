@@ -3,6 +3,7 @@ import repository.*;
 import service.*;
 import util.*;
 
+import java.sql.SQLException;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 
@@ -20,11 +21,11 @@ import java.util.ArrayList;
  * 7. Service Layer & Business Validation
  * 8. End-to-End Workflow: Report -> Claim -> Approve -> Handover -> Confirm (CLAIMED)
  * 9. Application Statistics Calculation
- * 10. Utilities (IdGenerator, DateTimeUtil, FileStorageManager)
+ * 10. Utilities (IdGenerator, DateTimeUtil, JDBC persistence)
  */
 public class ClassDemoRunner {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws SQLException {
         System.out.println("================================================================================");
         System.out.println("               reClaim SYSTEM - CLASS & OOP DEMONSTRATION RUNNER                ");
         System.out.println("================================================================================\n");
@@ -157,20 +158,23 @@ public class ClassDemoRunner {
         adminService.printStatistics();
 
         // -----------------------------------------------------------------------------
-        // DEMO 9: FILE PERSISTENCE DEMO
+        // DEMO 9: JDBC PERSISTENCE DEMO
         // -----------------------------------------------------------------------------
-        System.out.println(">>> DEMO 9: File Persistence (Save & Reload)");
-        FileStorageManager storage = new FileStorageManager(userRepo, itemRepo, claimRepo, handoverRepo, lostRepo);
+        System.out.println(">>> DEMO 9: JDBC Persistence (Save & Reload)");
+        Database.initializeSchema();
+        JdbcStorageManager storage = new JdbcStorageManager(
+                userRepo, itemRepo, claimRepo, handoverRepo, lostRepo);
         storage.saveAll();
 
-        // Create fresh empty repositories to test loading back from files
+        // Create fresh empty repositories to test loading back from MySQL
         UserRepository freshUserRepo = new UserRepository();
         ItemRepository freshItemRepo = new ItemRepository();
         ClaimRepository freshClaimRepo = new ClaimRepository();
         HandoverRepository freshHandoverRepo = new HandoverRepository();
         LostReportRepository freshLostRepo = new LostReportRepository();
 
-        FileStorageManager reloadStorage = new FileStorageManager(freshUserRepo, freshItemRepo, freshClaimRepo, freshHandoverRepo, freshLostRepo);
+        JdbcStorageManager reloadStorage = new JdbcStorageManager(
+                freshUserRepo, freshItemRepo, freshClaimRepo, freshHandoverRepo, freshLostRepo);
         reloadStorage.loadAll();
 
         System.out.println("  Reloaded user count    : " + freshUserRepo.getTotalUserCount());
