@@ -31,3 +31,14 @@ This prevents unlimited notifications from accumulating in memory.
 ### Shutdown
 
 The close() method marks the service as closed, wakes waiting threads, and waits up to three seconds for the consumer thread to finish.
+
+## Thread Synchronization and Queue Management
+
+The notification service uses synchronized methods and blocks to prevent multiple threads from modifying shared data simultaneously.
+
+- The producer waits when the queue reaches its capacity.
+- The consumer waits when the queue is empty.
+- notifyAll() wakes waiting threads when queue conditions change.
+- The consumer processes database operations outside the synchronized block to reduce lock holding time.
+
+This approach helps prevent race conditions while maintaining producer-consumer coordination.
