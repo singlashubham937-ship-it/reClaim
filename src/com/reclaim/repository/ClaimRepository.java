@@ -1,4 +1,4 @@
-C
+
 package com.reclaim.repository;
 
 import com.reclaim.enums.ClaimStatus;
@@ -115,6 +115,20 @@ public class ClaimRepository {
         }
 
         return false;
+    }
+
+    // UPDATE: Update claim status using claim ID
+    public boolean updateClaimStatus(
+            int claimId, ClaimStatus newStatus, String remarks) {
+
+        Claim claim = findClaimById(claimId);
+
+        if (claim == null || newStatus == null) {
+            return false;
+        }
+
+        claim.updateClaimStatus(newStatus, remarks);
+        return true;
     }
 
     // DELETE: Delete claim by ID
