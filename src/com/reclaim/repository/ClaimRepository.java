@@ -1,4 +1,4 @@
-
+C
 package com.reclaim.repository;
 
 import com.reclaim.enums.ClaimStatus;
@@ -84,6 +84,23 @@ public class ClaimRepository {
         return findClaimsByItemId(itemId);
     }
 
+    // READ: Get claims by status
+    public ArrayList<Claim> getClaimsByStatus(ClaimStatus status) {
+        ArrayList<Claim> result = new ArrayList<>();
+
+        if (status == null) {
+            return result;
+        }
+
+        for (Claim claim : claims) {
+            if (claim.getClaimStatus() == status) {
+                result.add(claim);
+            }
+        }
+
+        return result;
+    }
+
     // UPDATE: Update an existing claim
     public boolean updateClaim(Claim updatedClaim) {
         if (updatedClaim == null) {
@@ -113,15 +130,7 @@ public class ClaimRepository {
 
     // READ: Get all pending claims
     public ArrayList<Claim> getPendingClaims() {
-        ArrayList<Claim> result = new ArrayList<>();
-
-        for (Claim claim : claims) {
-            if (claim.getClaimStatus() == ClaimStatus.PENDING) {
-                result.add(claim);
-            }
-        }
-
-        return result;
+        return getClaimsByStatus(ClaimStatus.PENDING);
     }
 
     // READ: Get total number of claims
