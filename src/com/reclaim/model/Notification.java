@@ -2,10 +2,6 @@ package com.reclaim.model;
 
 import java.time.LocalDateTime;
 
-/**
- * Represents a user notification in the reClaim system.
- * Keeps students and finders informed about claim updates, verifications, and approvals.
- */
 public class Notification {
     private int notificationId;
     private int recipientId;
@@ -29,49 +25,22 @@ public class Notification {
         this.isRead = isRead;
     }
 
-    public int getNotificationId() {
-        return notificationId;
-    }
+    public int getNotificationId() { return notificationId; }
+    public void setNotificationId(int notificationId) { this.notificationId = notificationId; }
 
-    public void setNotificationId(int notificationId) {
-        this.notificationId = notificationId;
-    }
+    public int getRecipientId() { return recipientId; }
+    public void setRecipientId(int recipientId) { this.recipientId = recipientId; }
 
-    public int getRecipientId() {
-        return recipientId;
-    }
+    public String getMessage() { return message; }
+    public void setMessage(String message) { this.message = message; }
 
-    public void setRecipientId(int recipientId) {
-        this.recipientId = recipientId;
-    }
+    public LocalDateTime getDate() { return date; }
+    public void setDate(LocalDateTime date) { this.date = date; }
 
-    public String getMessage() {
-        return message;
-    }
+    public boolean isRead() { return isRead; }
+    public void setRead(boolean read) { isRead = read; }
 
-    public void setMessage(String message) {
-        this.message = message;
-    }
-
-    public LocalDateTime getDate() {
-        return date;
-    }
-
-    public void setDate(LocalDateTime date) {
-        this.date = date;
-    }
-
-    public boolean isRead() {
-        return isRead;
-    }
-
-    public void setRead(boolean read) {
-        isRead = read;
-    }
-
-    public void markAsRead() {
-        this.isRead = true;
-    }
+    public void markAsRead() { this.isRead = true; }
 
     public void displayNotification() {
         String statusLabel = isRead ? "[READ]" : "[NEW] ";
@@ -81,7 +50,7 @@ public class Notification {
 
     @Override
     public String toString() {
-        return "Notification [notificationId=" + notificationId + ", recipientId=" + recipientId 
-                + ", message=" + message + ", date=" + date + ", isRead=" + isRead + "]";
+        return "Notification [id=" + notificationId + ", recipient=" + recipientId
+                + ", message=" + message + ", read=" + isRead + "]";
     }
 }

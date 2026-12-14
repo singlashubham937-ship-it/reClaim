@@ -1,74 +1,47 @@
 package com.reclaim.model;
 
+import com.reclaim.enums.ClaimStatus;
 import java.time.LocalDateTime;
 
-/**
- * Encapsulates the evaluation outcome of an ownership proof verification check.
- */
 public class VerificationResult {
-    private final int claimId;
-    private final int itemId;
-    private final int verifierId;
-    private final boolean verified;
-    private final int matchConfidence; // percentage 0-100
-    private final String remarks;
-    private final LocalDateTime verificationTime;
+    private int resultId;
+    private int claimId;
+    private int verifiedByUserId;
+    private ClaimStatus decision;
+    private String remarks;
+    private LocalDateTime verificationDate;
 
-    public VerificationResult(int claimId, int itemId, int verifierId, boolean verified, int matchConfidence, String remarks) {
+    public VerificationResult(int resultId, int claimId, int verifiedByUserId,
+                               ClaimStatus decision, String remarks) {
+        this.resultId = resultId;
         this.claimId = claimId;
-        this.itemId = itemId;
-        this.verifierId = verifierId;
-        this.verified = verified;
-        this.matchConfidence = matchConfidence;
+        this.verifiedByUserId = verifiedByUserId;
+        this.decision = decision;
         this.remarks = remarks;
-        this.verificationTime = LocalDateTime.now();
+        this.verificationDate = LocalDateTime.now();
     }
 
-    public int getClaimId() {
-        return claimId;
-    }
+    public int getResultId() { return resultId; }
+    public void setResultId(int resultId) { this.resultId = resultId; }
 
-    public int getItemId() {
-        return itemId;
-    }
+    public int getClaimId() { return claimId; }
+    public void setClaimId(int claimId) { this.claimId = claimId; }
 
-    public int getVerifierId() {
-        return verifierId;
-    }
+    public int getVerifiedByUserId() { return verifiedByUserId; }
+    public void setVerifiedByUserId(int verifiedByUserId) { this.verifiedByUserId = verifiedByUserId; }
 
-    public boolean isVerified() {
-        return verified;
-    }
+    public ClaimStatus getDecision() { return decision; }
+    public void setDecision(ClaimStatus decision) { this.decision = decision; }
 
-    public int getMatchConfidence() {
-        return matchConfidence;
-    }
+    public String getRemarks() { return remarks; }
+    public void setRemarks(String remarks) { this.remarks = remarks; }
 
-    public String getRemarks() {
-        return remarks;
-    }
-
-    public LocalDateTime getVerificationTime() {
-        return verificationTime;
-    }
-
-    public void displayResult() {
-        System.out.println("================================================================================");
-        System.out.println("                     OWNERSHIP VERIFICATION REPORT                              ");
-        System.out.println("================================================================================");
-        System.out.println("Claim ID         : " + claimId);
-        System.out.println("Item ID          : " + itemId);
-        System.out.println("Verified By (ID) : " + verifierId);
-        System.out.println("Verification Date: " + verificationTime);
-        System.out.println("Outcome          : " + (verified ? "VERIFIED (MATCH CONFIRMED)" : "UNVERIFIED (INSUFFICIENT MATCH)"));
-        System.out.println("Match Confidence : " + matchConfidence + "%");
-        System.out.println("Remarks          : " + remarks);
-        System.out.println("================================================================================");
-    }
+    public LocalDateTime getVerificationDate() { return verificationDate; }
+    public void setVerificationDate(LocalDateTime verificationDate) { this.verificationDate = verificationDate; }
 
     @Override
     public String toString() {
-        return "VerificationResult [claimId=" + claimId + ", verified=" + verified 
-                + ", confidence=" + matchConfidence + "%, remarks=" + remarks + "]";
+        return "VerificationResult [claimId=" + claimId + ", decision=" + decision
+                + ", remarks=" + remarks + ", date=" + verificationDate + "]";
     }
 }

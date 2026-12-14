@@ -1,0 +1,242 @@
+{\rtf1\ansi\deff0
+{\fonttbl{\f0 Calibri;}{\f1 Consolas;}}
+{\colortbl;\red31\green78\blue121;\red68\green68\blue68;}
+\viewkind4\uc1\paperw12240\paperh15840\margl1440\margr1440\margt1440\margb1440
+
+\pard\qc\sa240\b\fs36 reClaim Project - Topic-wise Explanation\b0\fs22\par
+\qc\i University Lost and Found Management System\i0\par
+\pard\sa240
+
+\b\fs28 1. Inter-thread Communication, Producer-Consumer aur Multithreading\b0\fs22\par
+
+\b 1.1 Ye topics kahan apply hue hain?\b0\par
+Main implementation file: \b src/com/reclaim/service/NotificationService.java\b0\par
+Supporting files:\par
+- src/com/reclaim/repository/NotificationRepository.java - notification database operations\par
+- src/com/reclaim/util/IdGenerator.java - thread-safe notification IDs\par
+- src/com/reclaim/util/Database.java - notifications table\par
+- src/com/reclaim/ui/MainMenu.java - application shutdown\par
+
+\b 1.2 Simple meaning\b0\par
+Notification delivery ko do independent kaam mein divide kiya gaya hai:\par
+- Producer notification banata aur queue mein add karta hai.\par
+- Consumer queue se notification uthata aur database mein save karta hai.\par
+- Queue ka maximum size 100 notifications hai.\par
+
+\b 1.3 Producer ka flow\b0\par
+Koi claim ya handover notification request create karta hai aur ye call karta hai:\par
+\f1\cf1 notificationService.sendNotification(recipientId, message);\cf0\f0\par
+sendNotification() ke steps:\par
+1. Method synchronized hai, isliye NotificationService ka monitor lock use hota hai.\par
+2. Agar queue 100 notifications se full hai, producer wait() karta hai.\par
+3. Queue mein jagah milne par naya Notification object banaya jaata hai.\par
+4. Notification pendingNotifications queue mein add hoti hai.\par
+5. notifyAll() consumer thread ko batata hai ke queue mein notification aa gayi hai.\par
+
+\b 1.4 Consumer ka flow\b0\par
+NotificationService constructor mein ek background thread start hota hai:\par
+\f1\cf1 new Thread(this::consumeNotifications, "notification-consumer")\cf0\f0\par
+Consumer thread ke steps:\par
+1. Queue empty hai ya nahi check karta hai.\par
+2. Queue empty aur application closed nahi hai to wait() karta hai.\par
+3. Queue mein notification milne par removeFirst() se notification uthata hai.\par
+4. notifyAll() se queue mein blocked producer ko jagah milne ki information milti hai.\par
+5. NotificationRepository ke through notification MySQL database mein save hoti hai.\par
+
+\b 1.5 wait(), notify() aur notifyAll()\b0\par
+\b wait():\b0 thread ko wait state mein bhejta hai aur monitor lock release karta hai. NotificationService mein consumer empty queue par aur producer full queue par wait karta hai.\par
+\b notify():\b0 kisi ek waiting thread ko jagata hai, lekin yahan notifyAll() use kiya gaya hai.\par
+\b notifyAll():\b0 sab waiting threads ko wake karta hai. Thread dobara condition ko loop mein verify karta hai.\par
+
+\b 1.6 Guarded blocks\b0\par
+Guarded block ka matlab hai condition ke true hone tak wait karna aur phir dobara condition check karna:\par
+\f1\cf1 while (pendingNotifications.isEmpty() && !closed) {\par
+    wait();\par
+}\cf0\f0\par
+Wait ko while loop ke andar rakha gaya hai taake spurious wake-up ya wrong condition ki situation mein bhi safety rahe.\par
+
+\b 1.7 Correct monitor usage\b0\par
+wait(), notify() aur notifyAll() sirf same object ke synchronized context mein call hone chahiye jiska monitor use ho raha ho. NotificationService ki queue aur methods isi service ke synchronized context ke andar protect hain. Har thread usi NotificationService object ke monitor par synchronized rehta hai.\par
+
+\b 1.8 Producer-Consumer diagram\b0\par
+\f1\cf1\par
+Application Service\par
+      | sendNotification()\par
+      v\par
+NotificationService Producer\par
+      | queue add\par
+      v\par
+pendingNotifications Queue (maximum 100)\par
+      | notifyAll()\par
+      v\par
+Notification Consumer Thread\par
+      | addNotification()\par
+      v\par
+NotificationRepository\par
+      | JDBC INSERT\par
+      v\par
+MySQL notifications table\cf0\f0\par
+
+\b 1.9 Thread shutdown\b0\par
+MainMenu mein application exit hone par notificationService.close() call hota hai. close() closed flag ko true karta hai aur notifyAll() se waiting consumer ko jagata hai. Consumer phir queue empty aur closed flag dekh kar thread se exit kar sakta hai.\par
+
+\b 1.10 Thread-safe ID\b0\par
+src/com/reclaim/util/IdGenerator.java mein notificationCounter AtomicInteger hai. AtomicInteger ke getAndIncrement() se multiple threads ek saath notification create karne par unique sequential IDs milte hain.\par
+
+\b\fs28 2. JDBC CRUD aur ResultSet Processing\b0\fs22\par
+
+\b 2.1 Kahan apply hua?\b0\par
+Notification CRUD ka main implementation: src/com/reclaim/repository/NotificationRepository.java\par
+Iske alawa project ke existing repositories mein bhi CRUD available hai:\par
+- UserRepository.java\par
+- ItemRepository.java\par
+- ClaimRepository.java\par
+- LostReportRepository.java\par
+- HandoverRepository.java\par
+
+\b 2.2 CRUD ka matlab\b0\par
+\b C - Create:\b0 naya database record insert karna.\par
+\b R - Read:\b0 database se record retrieve karna.\par
+\b U - Update:\b0 existing record change karna.\par
+\b D - Delete:\b0 database se record remove karna.\par
+
+\b 2.3 CREATE: Notification insert\b0\par
+Method: addNotification(Notification notification)\par
+SQL statement:\par
+\f1\cf1 INSERT INTO notifications (recipient_id, message, created_at, is_read)\par
+VALUES (?, ?, ?, ?)\cf0\f0\par
+PreparedStatement ke saath typed values set hoti hain:\par
+- setInt() recipient ID ke liye\par
+- setString() message ke liye\par
+- setTimestamp() notification date ke liye\par
+- setBoolean() read/unread status ke liye\par
+executeUpdate() query ko run karta hai. Statement.RETURN_GENERATED_KEYS se MySQL ka auto-increment notification ID dobara Java object mein set kiya jaata hai.\par
+
+\b 2.4 READ: ek notification find karna\b0\par
+Method: getNotificationById(int notificationId)\par
+SQL statement:\par
+\f1\cf1 SELECT * FROM notifications WHERE notification_id = ?\cf0\f0\par
+preparedStatement.setInt(1, notificationId) parameter ko set karta hai. executeQuery() ResultSet return karta hai. Agar result.next() true hai to row ko mapNotification() se Java object mein convert kiya jaata hai.\par
+
+\b 2.5 READ: user ki notifications\b0\par
+Method: getNotificationsByRecipient(int recipientId)\par
+Cursor iteration ka example:\par
+\f1\cf1 try (ResultSet result = statement.executeQuery()) {\par
+    while (result.next()) {\par
+        notifications.add(mapNotification(result));\par
+    }\par
+}\cf0\f0\par
+Cursor ko result.next() next row par le jaata hai. while loop tab tak chalti hai jab tak new row milti rahe.\par
+
+\b 2.6 Typed getters\b0\par
+ResultSet se values unke Java type ke mutabiq li jaati hain:\par
+- getInt("notification_id") - integer ID\par
+- getInt("recipient_id") - integer recipient\par
+- getString("message") - text message\par
+- getTimestamp("created_at") - date aur time\par
+- getBoolean("is_read") - read status\par
+
+\b 2.7 Java object mapping\b0\par
+mapNotification(ResultSet result) database row ko Notification object mein convert karta hai:\par
+1. Database se har typed value read hoti hai.\par
+2. Timestamp ko LocalDateTime mein convert kiya jaata hai.\par
+3. New Notification object create hota hai.\par
+4. Object notification list mein add ho jaata hai.\par
+
+\b 2.8 UPDATE\b0\par
+Method: markNotificationAsRead(int notificationId)\par
+SQL:\par
+\f1\cf1 UPDATE notifications SET is_read = TRUE WHERE notification_id = ?\cf0\f0\par
+executeUpdate() batata hai ke kitni rows update hui hain. Result 0 se greater ho to update successful maana jaata hai.\par
+
+\b 2.9 DELETE\b0\par
+Method: removeNotification(int notificationId)\par
+SQL:\par
+\f1\cf1 DELETE FROM notifications WHERE notification_id = ?\cf0\f0\par
+Matching notification ID wala record delete hota hai.\par
+
+\b 2.10 Database resources close karna\b0\par
+Har JDBC operation try-with-resources ke andar likha gaya hai:\par
+- Connection\par
+- PreparedStatement\par
+- ResultSet\par
+Ye objects operation khatam hone par automatically close ho jaate hain. Isse database connection leak se bachta hai.\par
+
+\b 2.11 Notification table\b0\par
+Database table Database.java aur database.sql mein available hai:\par
+- notification_id: auto-increment primary key\par
+- recipient_id: notification kis user ko mili\par
+- message: notification text\par
+- created_at: notification creation date aur time\par
+- is_read: read/unread status\par
+
+\b\fs28 3. Additions in Other Project Areas\b0\fs22\par
+
+\b 3.1 Notification memory list\b0\par
+NotificationService constructor database se existing notifications load karta hai:\par
+\f1\cf1 this.notifications = repository.getAllNotifications();\cf0\f0\par
+Phir ye list recipient ke mutabiq notification read, unread count aur display ke liye use hoti hai.\par
+
+\b 3.2 Notification read update\b0\par
+markNotificationAsRead() pehle database ko update karta hai aur phir matching Java object ka isRead status true karta hai. Isse memory aur database dono consistent rehte hain.\par
+
+\b 3.3 SQL schema initialization\b0\par
+Database.java application ke connection ke waqt notifications table automatically create karta hai:\par
+\f1\cf1 CREATE TABLE IF NOT EXISTS notifications (...)\cf0\f0\par
+Table already exist ho to CREATE statement dobara kuch nahi karega.\par
+
+\b\fs28 4. Complete Step-by-Step Execution Flow\b0\fs22\par
+1. Application MainMenu se start hoti hai.\par
+2. NotificationService initialize hota hai.\par
+3. Constructor database se purani notifications load karta hai.\par
+4. Consumer background thread start hota hai.\par
+5. Claim, handover ya application action notification bhejne ke liye sendNotification() call karta hai.\par
+6. Notification queue mein add hoti hai.\par
+7. notifyAll() consumer ko wake karta hai.\par
+8. Consumer wait se uth kar queue se notification nikalta hai.\par
+9. NotificationRepository Notification ko MySQL mein INSERT karta hai.\par
+10. ResultSet / typed getters se database rows dobara Java Notification objects mein map hoti hain.\par
+11. User notifications dekh sakta hai aur mark-as-read update kar sakta hai.\par
+12. Application exit par close() consumer thread ko shutdown karta hai.\par
+
+\b\fs28 5. Summary Table\b0\fs22\par
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl\b Area\b0\cell\b Implementation\b0\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl Inter-thread communication\cell NotificationService.java wait() aur notifyAll()\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl Producer-consumer\cell Queue se notification add aur database save\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl Guarded block\cell while loop ke saath wait()\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl CRUD\cell NotificationRepository.java\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl ResultSet processing\cell next(), typed getters, mapping\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl Multithreading\cell notification-consumer background thread\cell\row
+\trowd\trgaph108\trleft0
+\cellx4000\cellx8200
+\pard\intbl Thread-safe ID\cell AtomicInteger\cell\row
+
+\pard\sa360\b\fs28 6. Important Viva/Exam Points\b0\fs22\par
+- wait() monitor lock release karta hai; wait() synchronized block ke andar hona chahiye.\par
+- notifyAll() har waiting thread ko wake karta hai, jabki notify() ek thread ko wake karta hai.\par
+- Guarded condition ko wait se pehle aur baad mein loop mein check karna chahiye.\par
+- Producer queue full ho to wait karta hai.\par
+- Consumer queue empty ho to wait karta hai.\par
+- PreparedStatement SQL injection se bachata hai.\par
+- executeUpdate() INSERT, UPDATE ya DELETE ke liye use hota hai.\par
+- executeQuery() SELECT ke liye use hota hai.\par
+- ResultSet cursor ko next() se move kiya jaata hai.\par
+- try-with-resources Connection, Statement aur ResultSet close karta hai.\par
+- notifyAll() ke baad waiting thread dobara monitor acquire karta hai aur condition verify karta hai.\par
+
+\pard\qc\sa240\i End of reClaim project explanation\i0\par
+}

@@ -19,69 +19,29 @@ public abstract class User {
         this.role = role;
     }
 
-    public int getUserId() {
-        return userId;
-    }
+    public int getUserId() { return userId; }
+    public void setUserId(int userId) { if (userId > 0) this.userId = userId; }
 
-    public void setUserId(int userId) {
-        if (userId > 0) {
-            this.userId = userId;
-        }
-    }
+    public String getName() { return name; }
+    public void setName(String name) { if (name != null && !name.trim().isEmpty()) this.name = name; }
 
-    public String getName() {
-        return name;
-    }
+    public String getEmail() { return email; }
+    public void setEmail(String email) { if (email != null && email.contains("@")) this.email = email; }
 
-    public void setName(String name) {
-        if (name != null && !name.trim().isEmpty()) {
-            this.name = name;
-        }
-    }
+    public String getPhone() { return phone; }
+    public void setPhone(String phone) { if (phone != null && !phone.trim().isEmpty()) this.phone = phone; }
 
-    public String getEmail() {
-        return email;
-    }
+    public String getPassword() { return password; }
+    public void setPassword(String password) { if (password != null && !password.trim().isEmpty()) this.password = password; }
 
-    public void setEmail(String email) {
-        if (email != null && email.contains("@")) {
-            this.email = email;
-        }
-    }
-
-    public String getPhone() {
-        return phone;
-    }
-
-    public void setPhone(String phone) {
-        if (phone != null && !phone.trim().isEmpty()) {
-            this.phone = phone;
-        }
-    }
-
-    public String getPassword() {
-        return password;
-    }
-
-    public void setPassword(String password) {
-        if (password != null && !password.trim().isEmpty()) {
-            this.password = password;
-        }
-    }
-
-    public UserRole getRole() {
-        return role;
-    }
-
-    public void setRole(UserRole role) {
-        this.role = role;
-    }
+    public UserRole getRole() { return role; }
+    public void setRole(UserRole role) { this.role = role; }
 
     public abstract String getUserType();
 
     @Override
     public String toString() {
-        return "User [userId=" + userId + ", name=" + name + ", email=" + email 
+        return "User [userId=" + userId + ", name=" + name + ", email=" + email
                 + ", phone=" + phone + ", role=" + role + "]";
     }
 }

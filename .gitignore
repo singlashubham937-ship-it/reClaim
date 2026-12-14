@@ -5,3 +5,18 @@ out/
 .vscode/
 .idea/
 *.iml
+
+# Local environments and generated files
+.venv/
+venv/
+target/
+__pycache__/
+
+# Local database credentials
+src/database.properties
+**/database.properties
+
+# IDE files
+.idea/
+.vscode/
+*.iml

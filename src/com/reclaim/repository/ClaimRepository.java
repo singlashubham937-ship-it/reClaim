@@ -2,149 +2,104 @@ package com.reclaim.repository;
 
 import com.reclaim.enums.ClaimStatus;
 import com.reclaim.model.Claim;
+import com.reclaim.model.OwnershipProof;
+import com.reclaim.util.Database;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Timestamp;
+import java.sql.Statement;
 import java.util.ArrayList;
 
-/**
- * Repository holding in-memory Claim records for the reClaim system.
- * Uses an ArrayList<Claim> and provides CRUD and query methods.
- */
 public class ClaimRepository {
-    private final ArrayList<Claim> claims;
-
-    public ClaimRepository() {
-        this.claims = new ArrayList<>();
-    }
-
-    /**
-     * Adds a claim to the repository if not null and claimId is not duplicate.
-     *
-     * @param claim The claim to add.
-     * @return true if added successfully, false otherwise.
-     */
     public boolean addClaim(Claim claim) {
-        if (claim == null) {
-            return false;
-        }
-        if (findClaimById(claim.getClaimId()) != null) {
-            return false;
-        }
-        return claims.add(claim);
+        if (claim == null || claim.getOwnershipProof() == null) return false;
+        String sql = "INSERT INTO claims (item_id, student_id, finder_id, claim_status, claim_date, verification_remarks, "
+                + "proof_id, proof_item_id, proof_student_id, item_colour, brand, identifying_description, additional_details, submission_date) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            OwnershipProof proof = claim.getOwnershipProof();
+            statement.setInt(1, claim.getItemId());
+            statement.setInt(2, claim.getStudentId());
+            statement.setInt(3, claim.getFinderId());
+            statement.setString(4, claim.getClaimStatus().name());
+            statement.setTimestamp(5, Timestamp.valueOf(claim.getClaimDate()));
+            statement.setString(6, claim.getVerificationRemarks());
+            statement.setInt(7, proof.getProofId());
+            statement.setInt(8, proof.getItemId());
+            statement.setInt(9, proof.getStudentId());
+            statement.setString(10, proof.getItemColour());
+            statement.setString(11, proof.getBrand());
+            statement.setString(12, proof.getIdentifyingDescription());
+            statement.setString(13, proof.getAdditionalOwnershipDetails());
+            statement.setTimestamp(14, Timestamp.valueOf(proof.getSubmissionDate()));
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) { if (keys.next()) claim.setClaimId(keys.getInt(1)); }
+            return true;
+        } catch (Exception e) { System.err.println("Database error while adding claim: " + e.getMessage()); return false; }
     }
 
-    /**
-     * Returns all claims currently stored.
-     */
-    public ArrayList<Claim> getAllClaims() {
-        return new ArrayList<>(claims);
-    }
-
-    /**
-     * Finds a claim by its unique claimId.
-     *
-     * @param claimId The claim ID to search for.
-     * @return The Claim if found, or null.
-     */
-    public Claim findClaimById(int claimId) {
-        for (Claim claim : claims) {
-            if (claim.getClaimId() == claimId) {
-                return claim;
-            }
-        }
-        return null;
-    }
-
-    /**
-     * Alias for findClaimById to adhere to standard getter naming.
-     */
     public Claim getClaimById(int claimId) {
-        return findClaimById(claimId);
+        return findOne("SELECT * FROM claims WHERE claim_id = ?", claimId);
     }
 
-    /**
-     * Finds all claims submitted by a given student.
-     *
-     * @param studentId The ID of the student.
-     * @return An ArrayList of matching claims.
-     */
-    public ArrayList<Claim> findClaimsByStudentId(int studentId) {
-        ArrayList<Claim> result = new ArrayList<>();
-        for (Claim claim : claims) {
-            if (claim.getStudentId() == studentId) {
-                result.add(claim);
-            }
-        }
-        return result;
+    public ArrayList<Claim> getAllClaims() { return findMany("SELECT * FROM claims", null); }
+    public ArrayList<Claim> getClaimsByStudentId(int studentId) { return findMany("SELECT * FROM claims WHERE student_id = ?", studentId); }
+    public ArrayList<Claim> getClaimsByItemId(int itemId) { return findMany("SELECT * FROM claims WHERE item_id = ?", itemId); }
+    public ArrayList<Claim> getClaimsByFinderId(int finderId) { return findMany("SELECT * FROM claims WHERE finder_id = ?", finderId); }
+    public ArrayList<Claim> getActiveClaims() { return findMany("SELECT * FROM claims WHERE claim_status IN ('PENDING', 'APPROVED')", null); }
+
+    public boolean updateClaim(Claim claim) {
+        String sql = "UPDATE claims SET claim_status = ?, verification_remarks = ?, finder_id = ? WHERE claim_id = ?";
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setString(1, claim.getClaimStatus().name());
+            statement.setString(2, claim.getVerificationRemarks());
+            statement.setInt(3, claim.getFinderId());
+            statement.setInt(4, claim.getClaimId());
+            return statement.executeUpdate() > 0;
+        } catch (Exception e) { System.err.println("Database error while updating claim: " + e.getMessage()); return false; }
     }
 
-    /**
-     * Alias for findClaimsByStudentId.
-     */
-    public ArrayList<Claim> getClaimsByStudentId(int studentId) {
-        return findClaimsByStudentId(studentId);
+    public boolean removeClaim(int claimId) {
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement("DELETE FROM claims WHERE claim_id = ?")) {
+            statement.setInt(1, claimId);
+            return statement.executeUpdate() > 0;
+        } catch (Exception e) { return false; }
     }
 
-    /**
-     * Finds all claims associated with a given item.
-     *
-     * @param itemId The item ID.
-     * @return An ArrayList of matching claims.
-     */
-    public ArrayList<Claim> findClaimsByItemId(int itemId) {
-        ArrayList<Claim> result = new ArrayList<>();
-        for (Claim claim : claims) {
-            if (claim.getItemId() == itemId) {
-                result.add(claim);
-            }
-        }
-        return result;
+    private Claim findOne(String sql, int id) {
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            statement.setInt(1, id);
+            try (ResultSet result = statement.executeQuery()) { return result.next() ? mapClaim(result) : null; }
+        } catch (Exception e) { return null; }
     }
 
-    /**
-     * Alias for findClaimsByItemId.
-     */
-    public ArrayList<Claim> getClaimsByItemId(int itemId) {
-        return findClaimsByItemId(itemId);
+    private ArrayList<Claim> findMany(String sql, Integer id) {
+        ArrayList<Claim> claims = new ArrayList<>();
+        try (Connection connection = Database.getConnection();
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            if (id != null) statement.setInt(1, id);
+            try (ResultSet result = statement.executeQuery()) { while (result.next()) claims.add(mapClaim(result)); }
+        } catch (Exception e) { System.err.println("Database error while listing claims: " + e.getMessage()); }
+        return claims;
     }
 
-    /**
-     * Updates an existing claim in the repository.
-     *
-     * @param updatedClaim The claim with updated attributes.
-     * @return true if found and updated, false otherwise.
-     */
-    public boolean updateClaim(Claim updatedClaim) {
-        if (updatedClaim == null) {
-            return false;
-        }
-        for (int i = 0; i < claims.size(); i++) {
-            if (claims.get(i).getClaimId() == updatedClaim.getClaimId()) {
-                claims.set(i, updatedClaim);
-                return true;
-            }
-        }
-        return false;
-    }
+    private Claim mapClaim(ResultSet result) throws Exception {
+        OwnershipProof proof = new OwnershipProof(result.getInt("proof_id"), result.getInt("proof_item_id"),
+                result.getInt("proof_student_id"), result.getString("item_colour"), result.getString("brand"),
+                result.getString("identifying_description"), result.getString("additional_details"));
+        if (result.getTimestamp("submission_date") != null) proof.setSubmissionDate(result.getTimestamp("submission_date").toLocalDateTime());
 
-    /**
-     * Returns all claims with PENDING status.
-     *
-     * @return An ArrayList of pending claims.
-     */
-    public ArrayList<Claim> getPendingClaims() {
-        ArrayList<Claim> result = new ArrayList<>();
-        for (Claim claim : claims) {
-            if (claim.getClaimStatus() == ClaimStatus.PENDING) {
-                result.add(claim);
-            }
-        }
-        return result;
-    }
-
-    /**
-     * Returns the total count of claims stored.
-     */
-    public int size() {
-        return claims.size();
+        Claim claim = new Claim(result.getInt("claim_id"), result.getInt("item_id"), result.getInt("student_id"),
+                result.getInt("finder_id"), proof);
+        claim.setClaimStatus(ClaimStatus.valueOf(result.getString("claim_status")));
+        claim.setClaimDate(result.getTimestamp("claim_date").toLocalDateTime());
+        claim.setVerificationRemarks(result.getString("verification_remarks"));
+        return claim;
     }
 }
